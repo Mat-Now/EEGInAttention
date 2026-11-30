@@ -2,6 +2,8 @@ import argparse
 import numpy as np
 import pandas as pd
 
+from loguru import logger
+
 from pathlib import Path
 
 def main():
@@ -19,46 +21,51 @@ def main():
     with open(args.input, "rb") as f:
         data = np.load(f)
 
+    fs = 512 # later add a config class that wil take this output 
     N_samples, N_channels, N_sweeps = data.shape #Get the basic properties of the loaded array 
     tags = pd.read_csv(args.input_csv) #Should have columns: "ITI" (one column based on which the correctance was assested and one to determine the t0 of each trial)
 
     # Divide the data into ITI groups
     # the output of this part should be an array of shape (N, N_channesl, N_runs-K, K)
     # where K shall be the number of runs corresponding to proper ITI duration 
-
-    if tags["ITI"].dtype != int: # The values of tags["ITI"] shall be int
-        raise ValueError(f"ITI values in tags should be intiger. Got: {tags["ITI"].dtype}")
     
-    iti_durations_unique_values = np.unique(tags["ITI"].to_numpy()) # Extrac all unique values of ITI
+      
+    if args.mode == "short":
+        tk_s = 1.12 # time from the time 0 to end of the sweep
+        t_a = 4 # time we look back on frome time 0 to look for artefacts
 
-    data_of_different_ITI_inverals = []
-    indexes_coresponding_to_ITI_value = {} # str ITI values as keys and numpy arrays represneing indexes as values 
+        n_k_s = tk_s * fs # samples from the time 0 to end of the sweep
+        n_a = t_a * fs # samples we look back on frome time 0 to look for artefacts
+        
 
-    ## Extract the sweeps that correspond to specific ITI value 
-    for iti_duration in iti_durations_unique_values:  
-
-        idx = tags.loc[tags["ITI"] == iti_duration, "ITI"].index.to_numpy()
-        indexes_coresponding_to_ITI_value[str(iti_duration)] = idx
-
-        data_of_different_ITI_inverals.append(data[:,:,idx])
+        data_to_look_onot = data[-(n_a+n_k_s):-n_k_s, :,:] 
 
 
-    ## Check what is the smallest correct K value across diffrent ITI durations
-    N_different_ITI_intervals = len(data_of_different_ITI_inverals)
-    K = np.min([len(data_ITI_chunk) for data_ITI_chunk in data_of_different_ITI_inverals])
-    
-    if K<20: # that condition is yet to be validated
-        raise ValueError(f"The minimum correct number of ITI chunks is lowerr then 20")
-    
-    ## Concating the data into the (N, N_channels, N_sweeps-K, K) arrays
-    data_of_different_ITI_inverals_K_long = [data[:,:,:K] for data in data_of_different_ITI_inverals] 
-    data_concated = np.concatenate(data_of_different_ITI_inverals_K_long, axis=4)
+        data_to_mask = np.zeros_like(data_to_look_onot)
+        mask = np.where((data_to_look_onot<-90) or (data_to_look_onot>90))  
+        data_to_mask[mask] = 1
+        data_to_mask = np.count_nonzero(data_to_mask, axis=0) #Result in array of shape (N_channels, N_sweeps)
+        data_to_mask[data_to_mask > 0] = 1 #count nonzero will return the numbers of artefacts in single sweep. We will reject that information 
+        # and worry only about the totall number of artefacts acrross different channels
+        numbers_of_artefacts_in_channels_across_all_sweeps = np.sum(data_to_mask, axis=0) #Result in array of shape (N_sweeps), where values represent
+        #number of artefacts detected in all channels in single sweep
 
-    # Clearing the data out of the artifacts that exeeceds the 90uV 
-    N_sampels, N_channels, N_sweeps, N_iti_paradigms = data_concated.shape
-    
-    for i in range(N_sweeps):
+        indexes = np.argwhere(numbers_of_artefacts_in_channels_across_all_sweeps >=8)
 
+        if indexes is not None:
+            logger.info(f"We discovered {len(indexes)} artefacts")
+
+        
+
+
+        
+            
+            
+
+
+            
+
+        
         
 
 
