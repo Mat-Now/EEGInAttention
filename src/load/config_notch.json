@@ -1,0 +1,10 @@
+{   	
+    "project" :	"",
+    "save_path" :	"npy/output.npy",
+    "montage" : [""],
+    "highpass_cutoff" :	"",
+    "lowpass_cutoff" :	40,
+    "notch" :	1,
+    "notch_value" : 25,
+    "verbose" :	1
+}
