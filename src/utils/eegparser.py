@@ -58,7 +58,16 @@ class DummyParser(Parsers):
             ch_names = ["FC3","FC1","FCZ","FC2","FC4","A1","C5","C3","C1","CZ","C2","C4","C6","A2","CP5","CP3","CP1","CPZ","CP2","CP4","CP6","P1","P2"]
             
         self.time = np.arange(0,self.t_recording, 1/self.fs)
-        data_arr = np.random.normal(0,1, (self.t_recording*self.fs, len(ch_names)))
+
+        sin_50_hz = np.sin(2*np.pi*50*self.time)
+        sin_25_hz = np.sin(2*np.pi*25*self.time)
+        sin_10_hz = np.sin(2*np.pi*25*self.time)
+        sin_5_hz = np.sin(2*np.pi*25*self.time)
+        sin_15_hz = np.sin(2*np.pi*25*self.time)
+
+        output = sin_50_hz + sin_5_hz + sin_25_hz + sin_15_hz + sin_10_hz
+
+        data_arr = np.ones((self.t_recording*self.fs, len(ch_names))) * np.output[:, np.newaxis]
         self.data = pd.DataFrame.from_records(data_arr, index=self.time, columns=ch_names)
 
 
@@ -166,6 +175,7 @@ class EEGparser(Parsers):
         self.lowpass_cutoff = config["lowpass_cutoff"]
         self.project_name = config["project"]
         self.notch = config["notch"]
+        self.notch_value = config["notch_value"]
         self.save_path = config["save_path"]
 
 
@@ -220,23 +230,34 @@ class EEGparser(Parsers):
         print(f"\t- Lowpass: {self.lowpass_cutoff}")
         print(f"\t- Highpass: {self.higpass_cutoff}")
 
+
+        syg_filtered = new_syg
+
+        if self.higpass_cutoff is not None:
+            b_hp, a_hp = ss.butter(
+                N=4,
+                Wn=self.higpass_cutoff,
+                btype="highpass",
+                fs=self.sampling,
+            )
+            syg_filtered = ss.filtfilt(b_hp, a_hp, syg_filtered, axis=0)
+
+        if self.lowpass_cutoff is not None:
+            b_lp, a_lp = ss.butter(
+                N=4,
+                Wn=self.lowpass_cutoff,
+                btype="lowpass",
+                fs=self.sampling,
+            )
+            syg_filtered = ss.filtfilt(b_lp, a_lp, syg_filtered, axis=0)
         
-        b, a = ss.butter(
-            N=4,
-            Wn=[self.higpass_cutoff, self.lowpass_cutoff],
-            btype="bandpass",
-            fs=self.sampling,
-        )
-
-
-        syg_filtered = ss.filtfilt(b, a, new_syg, axis=0)
-
-
+        
+        
         # Preforimng notch
         if self.notch:
             print("-Filtering with Notch")
 
-            b,a = ss.iirnotch(50, 5, self.sampling)
+            b,a = ss.iirnotch(self.notch_value, 5, self.sampling)
             syg_filtered = ss.filtfilt(b,a, syg_filtered, axis=0)
             
         self.data = pd.DataFrame.from_records(syg_filtered, columns=self.channels_names)
