@@ -1,11 +1,11 @@
 import argparse 
 import numpy as np
 import pandas as pd
-
-from loguru import logger
+import math
 
 from pathlib import Path
-
+from loguru import logger
+from typing import List, Optional
 
 def detectc_sweeps_with_artifacts(data_to_look_onot : np.ndarray): 
 
@@ -41,37 +41,8 @@ def detectc_sweeps_with_artifacts(data_to_look_onot : np.ndarray):
         return indexes
 
 
+def main(argv: Optional[List[str]] = None):
 
-def process_npy_file(data, args):
-
-    fs = 512 # later add a config class that wil take this output 
-    N_samples, N_channels, N_sweeps = data.shape #Get the basic properties of the loaded array 
-
-    # Divide the data into ITI groups
-    # the output of this part should be an array of shape (N, N_channesl, N_runs-K, K)
-    # where K shall be the number of runs corresponding to proper ITI duration 
-    
-      
-    if args.mode == "short":
-        tk_s = 1.12 # time from the time 0 to end of the sweep
-        t_a = 4 # time we look back on frome time 0 to look for artefacts
-
-        n_k_s = tk_s * fs # samples from the time 0 to end of the sweep
-        n_a = t_a * fs # samples we look back on frome time 0 to look for artefacts
-        
-
-    data_to_look_onot = data[-(n_a+n_k_s):-n_k_s, :,:] 
-
-    indexes = detectc_sweeps_with_artifacts(data_to_look_onot)
-
-    if indexes.size > 0:
-        logger.info(f"We discovered {len(indexes)} artefacts")
-
-
-
-
-
-def main():
 
     pareser = argparse.ArgumentParser()
     pareser.add_argument("--input", type=Path, required=True)
@@ -79,44 +50,38 @@ def main():
     pareser.add_argument("--mode", type=str, required=True)
     
     ## Input data to path do npy z np.array o shape (N, N_channels, N_runs) 
-    args = pareser.parse_args()
+    args = pareser.parse_args(argv)
 
     ## Open the data
     with open(args.input, "rb") as f:
         data = np.load(f)
+
     tags = pd.read_csv(args.input_csv) #Should have columns: "ITI" (one column based on which the correctance was assested and one to determine the t0 of each trial)
+    
+    ind_120 = np.where(data==120)
+    
+    fs = 512 # later add a config class that wil take this output     
+      
+    if args.mode == "short":
+        tk_s = 1.12 # time from the time 0 to end of the sweep
+        t_a = 4 # time we look back on frome time 0 to look for artefacts
 
+        n_k_s = math.ceil(tk_s * fs) # samples from the time 0 to end of the sweep
+        n_a =  math.ceil(t_a * fs) # samples we look back on frome time 0 to look for artefacts
+    
+        data_to_look_onot = data[-int(n_a+n_k_s):-int(n_k_s), :,:] 
+        indexes = detectc_sweeps_with_artifacts(data_to_look_onot)
 
-    indexes = process_npy_file(data, args)
+    if indexes.size > 0:
+        logger.info(f"We discovered {len(indexes)} artefacts")
 
     return indexes
+
+
+
 
 if __name__ == "__main__":
 
     results = main()
         
 
-
-        
-            
-            
-
-
-            
-
-        
-        
-
-
-
-
-
-    
-    # Set the preprocessing mode:
-    if args.mode == "long": 
-        
-        tk = 30 # time in seconds back to which one will check the occurances of the artefacts
-
-
-
-    else: tk=4 

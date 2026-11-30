@@ -1,5 +1,5 @@
 import pytest
-from utils.preprocessing import detectc_sweeps_with_artifacts, main, process_npy_file
+from utils.preprocessing import detectc_sweeps_with_artifacts, main
 
 import numpy as np
 
@@ -18,4 +18,39 @@ def test_true_positie_artifacts_detection():
     assert indexes[0] == 0
     assert indexes[1] == 50
 
+def test_true_negative_artifacts_detection():
 
+
+    data = np.random.normal(0,1, int((5.8+11.2)*512)*21*100).reshape((int((5.8+11.2)*512), 21, 100))
+
+    indexes = detectc_sweeps_with_artifacts(data)
+
+    assert indexes.size == 0
+    assert indexes.ndim == 1
+
+
+def test_CLI_with_npy_file(tmp_path):
+
+    fake_file = tmp_path / "test.npy"
+    dummy_data = np.random.normal(0,1, int((6.8+1.2)*512)*21*100).reshape((int((6.8+1.2)*512), 21, 100))
+    dummy_data[5*512, :, ::50] = 120
+
+    np.save(fake_file, dummy_data)
+
+    csv_file = tmp_path / "events.csv"
+    
+    csv_content = (
+        "trial_id,trial_type,iti_frames,hit\n"
+        "1,target,9,1\n"
+        "2,target,11,0\n"
+        "3,target,7,1\n"
+    )
+    csv_file.write_text(csv_content, encoding="utf-8")
+
+    results = main(["--input", str(fake_file), "--input_csv", str(csv_file), "--mode", str("short")])
+
+
+    assert results.size == 2
+    assert results.ndim == 1
+    assert results[0] == 0
+    assert results[1] == 50
