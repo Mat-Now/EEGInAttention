@@ -59,15 +59,15 @@ class DummyParser(Parsers):
             
         self.time = np.arange(0,self.t_recording, 1/self.fs)
 
-        sin_50_hz = np.sin(2*np.pi*50*self.time)
+        sin_5_hz = np.sin(2*np.pi*5*self.time)
+        sin_10_hz = np.sin(2*np.pi*10*self.time)
+        sin_15_hz = np.sin(2*np.pi*15*self.time)
         sin_25_hz = np.sin(2*np.pi*25*self.time)
-        sin_10_hz = np.sin(2*np.pi*25*self.time)
-        sin_5_hz = np.sin(2*np.pi*25*self.time)
-        sin_15_hz = np.sin(2*np.pi*25*self.time)
+        sin_50_hz = np.sin(2*np.pi*50*self.time)
 
         output = sin_50_hz + sin_5_hz + sin_25_hz + sin_15_hz + sin_10_hz
 
-        data_arr = np.ones((self.t_recording*self.fs, len(ch_names))) * np.output[:, np.newaxis]
+        data_arr = np.ones((self.t_recording*self.fs, len(ch_names))) * output[:, np.newaxis]
         self.data = pd.DataFrame.from_records(data_arr, index=self.time, columns=ch_names)
 
 
