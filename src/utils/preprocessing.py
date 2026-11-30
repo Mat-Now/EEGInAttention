@@ -41,6 +41,12 @@ def detectc_sweeps_with_artifacts(data_to_look_onot : np.ndarray):
         return indexes
 
 
+def swap_artefacts_for_mean(data):
+     
+    pass
+
+
+
 def main(argv: Optional[List[str]] = None):
 
 
@@ -71,6 +77,19 @@ def main(argv: Optional[List[str]] = None):
     
         data_to_look_onot = data[-int(n_a+n_k_s):-int(n_k_s), :,:] 
         indexes = detectc_sweeps_with_artifacts(data_to_look_onot)
+
+        output_data = np.delete(data, indexes, axis=2)
+
+        return output_data
+
+    if args.mode == "long":
+         
+        tk_s = 1.12 # time from the time 0 to end of the sweep
+        t_a = 4 # time we look back on frome time 0 to look for artefacts
+
+        n_k_s = math.ceil(tk_s * fs) # samples from the time 0 to end of the sweep
+        n_a =  math.ceil(t_a * fs) # samples we look back on frome time 0 to look for artefacts
+
 
     if indexes.size > 0:
         logger.info(f"We discovered {len(indexes)} artefacts")

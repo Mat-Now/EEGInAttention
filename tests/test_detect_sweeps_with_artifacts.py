@@ -29,12 +29,15 @@ def test_true_negative_artifacts_detection():
     assert indexes.ndim == 1
 
 
-def test_CLI_with_npy_file(tmp_path):
+def test_CLI_with_npy_file_short_file(tmp_path):
 
     fake_file = tmp_path / "test.npy"
-    dummy_data = np.random.normal(0,1, int((6.8+1.2)*512)*21*100).reshape((int((6.8+1.2)*512), 21, 100))
+    n_samples = int((6.8+1.2)*512)
+    dummy_data = np.random.normal(0,1, n_samples*21*100).reshape((n_samples, 21, 100))
     dummy_data[5*512, :, ::50] = 120
 
+    new_expected_size = n_samples*21*100 - 2*n_samples
+    
     np.save(fake_file, dummy_data)
 
     csv_file = tmp_path / "events.csv"
@@ -50,7 +53,5 @@ def test_CLI_with_npy_file(tmp_path):
     results = main(["--input", str(fake_file), "--input_csv", str(csv_file), "--mode", str("short")])
 
 
-    assert results.size == 2
-    assert results.ndim == 1
-    assert results[0] == 0
-    assert results[1] == 50
+    assert results.ndim == 3
+    assert results.shape == (n_samples, 21, 98)
