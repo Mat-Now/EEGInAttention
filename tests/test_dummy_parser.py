@@ -5,7 +5,7 @@ import numpy as np
 
 import pytest
 
-
+@pytest.mark.long
 def test_dummy_parser_data_output():
 
     reader = ep.DummyParser("src/config.json")
