@@ -1,0 +1,8 @@
+README.md
+pyproject.toml
+src/EEGproject.egg-info/PKG-INFO
+src/EEGproject.egg-info/SOURCES.txt
+src/EEGproject.egg-info/dependency_links.txt
+src/EEGproject.egg-info/top_level.txt
+src/utils/EEGparser.py
+src/utils/__init__.py
