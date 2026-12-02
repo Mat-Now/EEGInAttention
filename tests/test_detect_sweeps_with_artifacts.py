@@ -1,5 +1,5 @@
 import pytest
-from py.load.preprocessing import detectc_sweeps_with_artifacts, swap_artefacts_for_mean, main
+from load.preprocessing import detectc_sweeps_with_artifacts, swap_artefacts_for_mean, main
 
 import numpy as np
 
