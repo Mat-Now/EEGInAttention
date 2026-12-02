@@ -1,1 +1,0 @@
-from py.utils.eegparser import EEGparser, DummyParser

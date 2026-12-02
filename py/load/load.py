@@ -2,8 +2,8 @@ from obci_readmanager.signal_processing.read_manager import ReadManager
 import argparse
 import json
 from pathlib import Path
-from py.utils.load_utils import parse_calibration_params, parse_tag_xml, read_obci_raw
-from py.utils.processing_utils import apply_calibration, apply_montage, filter_signal
+from utils.load_utils import parse_calibration_params, parse_tag_xml, read_obci_raw
+from utils.load_processing_utils import apply_calibration, apply_montage, filter_signal
 
 
 def main(argv: list[str] | None = None) -> None:
