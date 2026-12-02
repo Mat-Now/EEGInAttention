@@ -6,3 +6,4 @@ src/EEGproject.egg-info
 psychopy/
 pilot_data
 psychopy/interim
+py/interim

@@ -1,1 +1,0 @@
-from .eegparser import EEGparser, DummyParser 
