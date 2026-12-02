@@ -41,9 +41,22 @@ def detectc_sweeps_with_artifacts(data_to_look_onot : np.ndarray):
         return indexes
 
 
-def swap_artefacts_for_mean(data):
-     
-    pass
+def swap_artefacts_for_mean(data : np.array,
+                            window_size_samples : int = 10,
+                            threshold : float = 90
+                            ):
+
+    indexes_to_swap = np.argwhere(np.abs(data)>=threshold)
+    
+    start_indexes_to_calculate_mean = indexes_to_swap[0,:,:] - window_size_samples
+    end_indexes_to_calculate_mean = indexes_to_swap[0,:,:] + window_size_samples
+
+    data[indexes_to_swap] = np.mean(data[
+        start_indexes_to_calculate_mean: end_indexes_to_calculate_mean, :, :
+    ], axis=0)
+
+
+    return data
 
 
 

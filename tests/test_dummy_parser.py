@@ -1,4 +1,4 @@
-import utils.eegparser as ep
+import py.utils.eegparser as ep
 import matplotlib.pyplot as plt
 import scipy.signal as ss
 import numpy as np

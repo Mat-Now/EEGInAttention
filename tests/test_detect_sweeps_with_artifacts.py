@@ -1,7 +1,20 @@
 import pytest
-from utils.preprocessing import detectc_sweeps_with_artifacts, main
+from py.utils.preprocessing import detectc_sweeps_with_artifacts, swap_artefacts_for_mean, main
 
 import numpy as np
+
+
+def test_swap_artefacts_for_mean():
+
+    sec_where_artifact_exists_1 = 5
+    data = np.zeros((int((5.8+11.2)*512), 21, 100))
+    data[sec_where_artifact_exists_1*512, :, ::50] = 90
+
+    data = swap_artefacts_for_mean(data)
+    
+    assert data[sec_where_artifact_exists_1*512, :, ::50] == 0
+    
+
 
 def test_true_positie_artifacts_detection():
 

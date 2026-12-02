@@ -1,1 +1,1 @@
-from utils.eegparser import EEGparser, DummyParser
+from py.utils.eegparser import EEGparser, DummyParser
