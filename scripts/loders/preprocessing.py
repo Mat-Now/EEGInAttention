@@ -7,6 +7,12 @@ from pathlib import Path
 from loguru import logger
 from typing import List, Optional
 
+"""
+Usunąć tą podmiankę z średniej na nan
+
+"""
+
+
 def detectc_sweeps_with_artifacts(data_to_look_onot : np.ndarray): 
 
         """
@@ -89,7 +95,7 @@ def main(argv: Optional[List[str]] = None):
         n_a =  math.ceil(t_a * fs) # samples we look back on frome time 0 to look for artefacts
     
         data_to_look_onot = data[-int(n_a+n_k_s):-int(n_k_s), :,:] 
-        indexes = detectc_sweeps_with_artifacts(data_to_look_onot)
+        indexes = detectc_sweeps_with_artifacts(data_to_look_onot) 
 
         output_data = np.delete(data, indexes, axis=2)
 

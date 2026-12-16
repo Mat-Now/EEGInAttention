@@ -49,8 +49,6 @@ def main(argv : Optional[List[str]] = None):
     
 
 
-# if __name__ == "__main__":
-# 
-    # results = main()
+if __name__ == "__main__":
 
-main(["--input", "/home/mateusz/MyFolder/Studia/Pracowania_EEG/Projekt/pilot_data/TEST.csv", "--sample", 0])
+    results = main()
