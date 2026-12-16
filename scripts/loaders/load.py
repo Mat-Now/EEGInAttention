@@ -7,13 +7,8 @@ import tifffile
 from obci_readmanager.signal_processing.read_manager import ReadManager
 from typing import List
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
-
-
-from py.utils.load_utils import parse_calibration_params, parse_tag_xml, read_obci_raw
-from py.utils.load_processing_utils import apply_calibration, apply_montage
+from scripts.utils.load_utils import parse_calibration_params, parse_tag_xml, read_obci_raw
+from scripts.utils.load_processing_utils import apply_calibration, apply_montage
 
 
 
