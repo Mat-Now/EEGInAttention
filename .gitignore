@@ -5,5 +5,6 @@ src/__pycache__
 src/EEGproject.egg-info
 psychopy/
 pilot_data
-psychopy/interim
-py/interim
+.vscode
+.pytest_cache
+scripts/data/

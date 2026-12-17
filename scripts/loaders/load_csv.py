@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 import argparse
+import os
 
 from pathlib import Path
 from typing import List, Optional
@@ -26,6 +27,7 @@ def find_iti(is_target):
 def main(argv : Optional[List[str]] = None):
 
     parser = argparse.ArgumentParser()
+    parser.add_argument("--name", type=str, required=True)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--sample", type=int, required=True)
     
@@ -45,7 +47,9 @@ def main(argv : Optional[List[str]] = None):
 
     df["iti"] = find_iti(is_target)
 
-    df.to_feather(f"./py/interim/{args.sample}.feather")
+    path = os.path.join("scripts", "data", "TAGS_PSYCHOPY") 
+    os.makedirs(path, exist_ok=True)
+    df.to_csv(os.path.join(path, args.name + ".csv"))
     
 
 
