@@ -21,7 +21,7 @@ def apply_montage(data : pd.DataFrame,
 
     if len(montage)==2:
         mean = ((data[montage[0]] + data[montage[1]])/2).to_numpy()
-        new_syg = syg.T -  mean[:, np.newaxis]
+        new_syg = syg -  mean[:, np.newaxis]
     else:
         new_syg = syg - data[montage[0]].to_numpy()[:, np.newaxis]
     
