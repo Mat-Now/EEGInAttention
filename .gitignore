@@ -8,3 +8,4 @@ pilot_data
 .vscode
 .pytest_cache
 scripts/data/
+raw_data/
