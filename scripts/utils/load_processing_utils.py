@@ -4,15 +4,13 @@ import scipy.signal as ss
 
 from typing import List
 from pathlib import Path
-from load_utils import parse_calibration_params
+from scripts.utils.load_utils import parse_calibration_params
 
 def apply_calibration(data : pd.DataFrame,
-                      path : Path):
+                      calib : pd.DataFrame):
 
-    calibration_params = parse_calibration_params(path)
-
-    new_syg = data.to_numpy()* calibration_params["gain"].to_numpy()[np.newaxis, :]
-    new_syg = data.to_numpy()+calibration_params["offset"].to_numpy()[np.newaxis, :]
+    new_syg = data.to_numpy()*calib["gain"].to_numpy()[np.newaxis, :]
+    new_syg = data.to_numpy()+calib["offset"].to_numpy()[np.newaxis, :]
 
     return pd.DataFrame.from_records(new_syg, columns=data.columns, index=data.index)
     
@@ -25,7 +23,7 @@ def apply_montage(data : pd.DataFrame,
         mean = ((data[montage[0]] + data[montage[1]])/2).to_numpy()
         new_syg = syg.T -  mean[:, np.newaxis]
     else:
-        new_syg = syg.T - data[montage[0]].to_numpy()[:, np.newaxis]
+        new_syg = syg - data[montage[0]].to_numpy()[:, np.newaxis]
     
     return pd.DataFrame.from_records(new_syg, columns=data.columns, index=data.index)
 

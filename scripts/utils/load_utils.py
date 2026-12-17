@@ -19,7 +19,7 @@ def read_obci_raw(project_name : str):
 
 
 
-def parse_tag_xml(self, xml_path: str) -> pd.DataFrame:
+def parse_tag_xml(xml_path: str) -> pd.DataFrame:
 
     """Wczytuje plik XML z tagami i zwraca pd.DataFrame z kolumnami 'name' i 'position'.
 
@@ -49,7 +49,7 @@ def parse_tag_xml(self, xml_path: str) -> pd.DataFrame:
 
 
 
-def parse_calibration_params(self, xml_path: str) -> pd.DataFrame:
+def parse_calibration_params(xml_path: str) -> pd.DataFrame:
     """Wczytuje plik XML nagłówka EEG i zwraca DataFrame z kolumnami 'gain' oraz 'offset'.
 
     Indeksem są etykiety poszczególnych kanałów.
