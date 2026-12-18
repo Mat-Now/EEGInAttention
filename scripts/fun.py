@@ -1,8 +1,13 @@
 import numpy as np
 import math 
+import sys
 
+from pathlib import Path
 from scipy.signal import periodogram
 
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 def get_indexes_of_sweeps_with_artifacts(data_to_look_onot : np.ndarray): 
 
@@ -76,26 +81,38 @@ def trim_data_into_chunks(data, window_size, increment, fs):
 
 
 
+
 def compute_fft_on_chunks(data, window, fs):
 
     freq, data_fft = periodogram(data, fs, axis=1)
 
-    if len(window) == 1 or window[0] == window[1]:
-
-        indx_of_freqs_of_intrest = np.argwhere(freq==window[0])
-
-        output_data = data_fft[:, indx_of_freqs_of_intrest, :,:]
-
-        return output_data.reshape((output_data.shape[0], output_data.shape[3], output_data.shape[4]))
+    if not window: raise ValueError("Window can only have two values")
 
     elif len(window) == 2:
 
-        indx_of_freqs_of_intrest = np.argwhere((freq>min(window)) & (freq<max(window)))
+        if window[0] == window[1]:
 
-        output_data_before_mean = data_fft[:, indx_of_freqs_of_intrest, : ,:]
-        output_data = np.mean(output_data_before_mean, axis=1)
+            indx_of_freqs_of_intrest = np.where(freq==window[0])[0]
+            output_data = data_fft[:, indx_of_freqs_of_intrest, :,:]
+
+            return output_data.reshape(-1, *output_data.shape[2:])
+        
+        else:
+            indx_of_freqs_of_intrest = np.where((freq>=min(window)) & (freq<=max(window)))
+
+            output_data_before_mean = data_fft[:, indx_of_freqs_of_intrest, : ,:]
+            output_data = np.mean(output_data_before_mean, axis=1)
+
+            return output_data.reshape(-1, *output_data.shape[2:])
+
+    if len(window) == 1:
+
+        indx_of_freqs_of_intrest = np.where(freq==window[0])[0]
+
+        output_data = data_fft[:, indx_of_freqs_of_intrest, :,:]
 
         return output_data.reshape(-1, *output_data.shape[2:])
+
 
     else: raise ValueError("Window can only have two values")
 
