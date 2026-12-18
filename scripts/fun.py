@@ -1,4 +1,7 @@
 import numpy as np
+import math 
+
+from scipy.signal import periodogram
 
 
 def get_indexes_of_sweeps_with_artifacts(data_to_look_onot : np.ndarray): 
@@ -33,3 +36,74 @@ def get_indexes_of_sweeps_with_artifacts(data_to_look_onot : np.ndarray):
     indexes = np.argwhere(numbers_of_artefacts_in_channels_across_all_sweeps >=8).flatten()
 
     return indexes
+
+def trim_data_into_chunks(data, window_size, increment, fs):
+
+    """
+    Computes moving FFT over data 
+
+    Parameters 
+    ----------
+    - data : np.array
+        data of shape (N_sampels, N_channels, N_Sweeps)
+    - windows_size : float
+        Size of the window from which FFT will be computed (in seconds)
+    - increments : float 
+        Amount of time to move the windows 
+    - fs : float
+        Sampling frequency 
+
+    Reutrns 
+    ------
+    - data : np.array 
+        the trimed data into shape ((N_samples-winows_size)/(window_size - increment), window_size, N_chanenls, N_sweeps)
+    """
+
+    increment_in_samples = math.floor(increment*fs)
+    window_size_in_samples = math.floor(window_size*fs)
+    N_samples, N_channels, N_sweeps = data.shape
+
+    start_indexes = np.arange(0, N_samples-window_size_in_samples, increment_in_samples)
+    end_indexes = start_indexes + window_size_in_samples
+    output_data_list = []
+    for start_idx, end_idx in zip(start_indexes, end_indexes):
+
+        output_data_list.append(data[start_idx:end_idx, :,:])
+
+    output_data_arr = np.stack(output_data_list)
+
+    return output_data_arr
+
+
+
+def compute_fft_on_chunks(data, window, fs):
+
+    freq, data_fft = periodogram(data, fs, axis=1)
+
+    if len(window) == 1 or window[0] == window[1]:
+
+        indx_of_freqs_of_intrest = np.argwhere(freq==window[0])
+
+        output_data = data_fft[:, indx_of_freqs_of_intrest, :,:]
+
+        return output_data.reshape((output_data.shape[0], output_data.shape[3], output_data.shape[4]))
+
+    elif len(window) == 2:
+
+        indx_of_freqs_of_intrest = np.argwhere((freq>min(window)) & (freq<max(window)))
+
+        output_data_before_mean = data_fft[:, indx_of_freqs_of_intrest, : ,:]
+        output_data = np.mean(output_data_before_mean, axis=1)
+
+        return output_data.reshape(-1, *output_data.shape[2:])
+
+    else: raise ValueError("Window can only have two values")
+
+
+def implement_fft(data, window_size, increment, freqs_interval, fs):
+    
+    trimed_data = trim_data_into_chunks(data, window_size, increment, fs)
+
+    output = compute_fft_on_chunks(trimed_data, freqs_interval, fs)
+
+    return output
