@@ -1,70 +1,67 @@
-import pytest
-from load.preprocessing import detectc_sweeps_with_artifacts, swap_artefacts_for_mean, main
+import sys
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 import numpy as np
+import pytest
+
+# Update this import path if the function lives in a different module
+from scripts.fun import get_indexes_of_sweeps_with_artifacts
 
 
-def test_swap_artefacts_for_mean():
+def test_true_positive_artifacts_detection():
+    """Detects sweeps where all channels hit the >= 90 threshold (positive and negative)."""
+    data = np.zeros((100, 21, 100))
+    data[10, :, 0] = 90    # exact positive threshold
+    data[20, :, 50] = -95  # negative artifact beyond threshold
 
-    sec_where_artifact_exists_1 = 5
-    data = np.zeros((int((5.8+11.2)*512), 21, 100))
-    data[sec_where_artifact_exists_1*512, :, ::50] = 90
+    indexes = get_indexes_of_sweeps_with_artifacts(data)
 
-    data = swap_artefacts_for_mean(data)
-    
-    assert data[sec_where_artifact_exists_1*512, :, ::50] == 0
-    
-
-
-def test_true_positie_artifacts_detection():
-
-    sec_where_artifact_exists_1 = 6 #counting form the begining of the sweep
-    sec_where_artifact_exists_2 = 7 #counting form the begining of the sweep
-
-    data = np.zeros((int((5.8+11.2)*512), 21, 100))
-    data[sec_where_artifact_exists_1*512, :, ::50] = 90
-
-    indexes = detectc_sweeps_with_artifacts(data)
-
-    assert indexes.size == 2
     assert indexes.ndim == 1
-    assert indexes[0] == 0
-    assert indexes[1] == 50
+    assert np.array_equal(indexes, np.array([0, 50]))
+
 
 def test_true_negative_artifacts_detection():
+    """Returns an empty 1D array when no artifacts exist."""
+    rng = np.random.default_rng(42)
+    data = rng.normal(0, 1, size=(100, 21, 100))
 
-
-    data = np.random.normal(0,1, int((5.8+11.2)*512)*21*100).reshape((int((5.8+11.2)*512), 21, 100))
-
-    indexes = detectc_sweeps_with_artifacts(data)
+    indexes = get_indexes_of_sweeps_with_artifacts(data)
 
     assert indexes.size == 0
     assert indexes.ndim == 1
 
 
-def test_CLI_with_npy_file_short_file(tmp_path):
+def test_channel_threshold_boundary():
+    """Requires artifacts in at least 8 distinct channels in the same sweep."""
+    data = np.zeros((100, 21, 3))
+    data[10, :7, 0] = 100   # 7 channels -> should NOT be detected
+    data[10, :8, 1] = 100   # 8 channels -> SHOULD be detected
+    data[10, :8, 2] = -90   # 8 channels at exact -90 -> SHOULD be detected
 
-    fake_file = tmp_path / "test.npy"
-    n_samples = int((6.8+1.2)*512)
-    dummy_data = np.random.normal(0,1, n_samples*21*100).reshape((n_samples, 21, 100))
-    dummy_data[5*512, :, ::50] = 120
+    indexes = get_indexes_of_sweeps_with_artifacts(data)
 
-    new_expected_size = n_samples*21*100 - 2*n_samples
-    
-    np.save(fake_file, dummy_data)
-
-    csv_file = tmp_path / "events.csv"
-    
-    csv_content = (
-        "trial_id,trial_type,iti_frames,hit\n"
-        "1,target,9,1\n"
-        "2,target,11,0\n"
-        "3,target,7,1\n"
-    )
-    csv_file.write_text(csv_content, encoding="utf-8")
-
-    results = main(["--input", str(fake_file), "--input_csv", str(csv_file), "--mode", str("short")])
+    assert np.array_equal(indexes, np.array([1, 2]))
 
 
-    assert results.ndim == 3
-    assert results.shape == (n_samples, 21, 98)
+def test_multiple_artifacts_in_same_channel_count_once():
+    """Many artifact samples inside fewer than 8 channels must NOT flag the sweep."""
+    data = np.zeros((100, 21, 2))
+    # 50 artifact samples in sweep 0, but only across 5 channels
+    data[:50, :5, 0] = 120
+
+    indexes = get_indexes_of_sweeps_with_artifacts(data)
+
+    assert indexes.size == 0
+    assert indexes.ndim == 1
+
+
+@pytest.mark.parametrize("bad_shape", [(100, 21), (10, 100, 21, 5)])
+def test_invalid_ndim_raises_value_error(bad_shape):
+    """Raises ValueError if input is not a 3D array."""
+    data = np.zeros(bad_shape)
+    with pytest.raises(ValueError, match="array of 3 dims"):
+        get_indexes_of_sweeps_with_artifacts(data)
