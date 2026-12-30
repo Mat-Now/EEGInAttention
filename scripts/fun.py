@@ -11,7 +11,7 @@ if str(ROOT_DIR) not in sys.path:
 
 import pandas as pd
 from pathlib import Path
-from typing import Optional, Union, Tuple
+from typing import Optional, Union, Tuple, List
 import tifffile
 
 def get_indexes_of_sweeps_with_artifacts(data_to_look_onot : np.ndarray): 
@@ -302,7 +302,37 @@ def _compute_fft_on_chunks(data, window, fs):
     else: raise ValueError("Window can only have two values")
 
 
-def implement_fft(data, window_size, increment, freqs_interval, fs):
+def implement_fft(data : np.ndarray,
+                  window_size : float,
+                  increment : float,
+                  freqs_interval : List[float],
+                  fs : int) -> np.ndarray:
+
+    """
+    Computes the time eveolution of specific bandpass in signal  
+
+    Parameeters 
+    -----------
+    - data : np.ndarray
+        Input data. Must be of shape: (N_samples, N_channels, N_sweeps)
+    - window_size : float
+        Size of the window one will look at to, to compute the fft - in seconds
+    - incremnet : float
+        The step in seconds that window will move
+    - freqs_interval : List[float]
+        List containing the lower and upper limit of the band for which mean power of selected
+        frequencies will be computed. Accepts up to 2 values in list. If one value is provided,
+        computes the power only for this value
+    - fs : int
+        Sampling frequency 
+    
+    Returns 
+    --------
+    - output : np.ndarray 
+        Computed power eveoluion of selected band. Shape of the output data depeneds on the selected window
+        size and increment step. General output shape: (M_samples, N_channels, N_sweeps). In general M_samples <= N_samples
+
+    """
     
     trimed_data = _trim_data_into_chunks(data, window_size, increment, fs)
 
