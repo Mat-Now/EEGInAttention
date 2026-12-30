@@ -243,7 +243,7 @@ def _trim_data_into_chunks(data, window_size, increment, fs):
     - windows_size : float
         Size of the window from which FFT will be computed (in seconds)
     - increments : float 
-        Amount of time to move the windows 
+        Amount of time to move the windows
     - fs : float
         Sampling frequency 
 
