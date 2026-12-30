@@ -69,23 +69,24 @@ def test_compute_erp_invalid_mode():
 
 def test_compute_erp_returns_expected_amplitudes():
     # Parameters for the mock signal
-    N_samples = 5000
+    N_samples = 666
     N_channels = 3
     N_sweeps = 10
-    t0 = 0.5  # Peak at 0.5 seconds
+    t_signal = 1  # Peak at 1 seconds
     A = 1.0   # Amplitude of the peak
     fs = 512  # Sampling frequency
 
     # Create mock signal
-    mock_signal = create_mock_signal(N_samples, N_channels, N_sweeps, t0, A, fs)
+    mock_signal = create_mock_signal(N_samples, N_channels, N_sweeps, t_signal, A, fs)
 
     # Parameters for compute_erp
-    window = [0, 100]  # Window in ms
+    window = [100, 200]  # Window in ms
     mode = "mean"  # Compute mean
     baseline = None  # No baseline subtraction
     n_frames = 1
     frame_ms = 800
     return_latency = False
+    t0 = 800
 
     # Call compute_erp
     erp_result = compute_erp(mock_signal, window, mode, t0, fs, baseline, n_frames, frame_ms, return_latency)
