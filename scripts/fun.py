@@ -9,6 +9,8 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+
+
 def get_indexes_of_sweeps_with_artifacts(data_to_look_onot : np.ndarray): 
 
     """
@@ -42,50 +44,6 @@ def get_indexes_of_sweeps_with_artifacts(data_to_look_onot : np.ndarray):
 
     return indexes
 
-
-def compute_erp(epochs, window, mode, t0, fs=512, baseline=None,
-                n_frames=1, frame_ms=800, return_latency=False):
-    if epochs.ndim != 3:
-        raise ValueError("epochs musi mieć kształt (n_epok, n_samples, n_ch)")
-    if mode not in ("P", "N", "mean"):
-        raise ValueError("mode musi być 'P', 'N' lub 'mean'")
-
-    erp = epochs.mean(axis=0) 
-    n_ch = erp.shape[1]
-    def cut_window(wind, offset):
-        start_probki = int(round((wind[0] + offset - t0) * fs / 1000))
-        koniec_probki = int(round((wind[1] + offset - t0) * fs / 1000))
-        if start_probki < 0 or koniec_probki > erp.shape[0] or start_probki >= koniec_probki:
-            raise ValueError(f"okno i offset  wychodza poza dane")
-        return start_probki, erp[start_probki:koniec_probki, :]
-
-    results = []
-    latencja = []
-    for k in range(n_frames):
-        offset = -(n_frames - 1 - k) * frame_ms
-
-        s, seg = cut_window(window, offset)
-        if mode == "mean":
-                value = seg.mean(axis=0)  
-        else:
-            if mode == "P":
-                idx = seg.argmax(axis=0)
-            else:
-                idx = seg.argmin(axis=0)
-            
-            value = seg[idx, np.arange(n_ch)]  
-
-            latencja.append((s + idx) * 1000 / fs + t0 - offset)
-
-        if baseline is not None:
-            value = value - cut_window(baseline, offset)[1].mean(axis=0) # odejmujemy srednia z okna przed bodzcem
-
-        results.append(value)
-    x = np.stack(results) 
-    if return_latency and latencja:
-        return x, np.stack(latencja)
-    return x
- 
 
 
 
