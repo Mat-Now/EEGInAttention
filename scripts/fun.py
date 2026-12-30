@@ -100,12 +100,12 @@ def compute_fft_on_chunks(data, window, fs):
         else:
             indx_of_freqs_of_intrest = np.where((freq>=min(window)) & (freq<=max(window)))
 
-            output_data_before_mean = data_fft[:, indx_of_freqs_of_intrest, : ,:]
+            output_data_before_mean = data_fft[:, indx_of_freqs_of_intrest[0], : ,:]
             output_data = np.mean(output_data_before_mean, axis=1)
 
-            return output_data.reshape(-1, *output_data.shape[2:])
+            return output_data
 
-    if len(window) == 1:
+    elif len(window) == 1:
 
         indx_of_freqs_of_intrest = np.where(freq==window[0])[0]
 
