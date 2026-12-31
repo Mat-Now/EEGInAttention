@@ -14,6 +14,22 @@ from pathlib import Path
 from typing import Optional, Union, Tuple, List
 import tifffile
 
+import numpy as np
+import math 
+import sys
+
+from pathlib import Path
+from scipy.signal import periodogram
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+import pandas as pd
+from pathlib import Path
+from typing import Optional, Union, Tuple, List
+import tifffile
+
 def get_indexes_of_sweeps_with_artifacts(data_to_look_onot : np.ndarray): 
 
     """
@@ -37,105 +53,71 @@ def get_indexes_of_sweeps_with_artifacts(data_to_look_onot : np.ndarray):
     data_to_mask = np.zeros_like(data_to_look_onot)
     mask = np.where(np.abs(data_to_look_onot) >= 90)
     data_to_mask[mask] = 1
-    data_to_mask = np.sum(data_to_mask, axis=0) #Result in array of shape (N_channels, N_sweeps)
-    data_to_mask[data_to_mask>0] = 1 #previous operation will return the numbers of artefacts in single sweep. We will reject that information 
-    # and worry only about the totall number of artefacts acrross different channels
-    numbers_of_artefacts_in_channels_across_all_sweeps = np.sum(data_to_mask, axis=0) #Result in array of shape (N_sweeps), where values represent
-    #number of artefacts detected in all channels in single sweep
+    data_to_mask = np.sum(data_to_mask, axis=0) 
+    data_to_mask[data_to_mask>0] = 1 
+
+    numbers_of_artefacts_in_channels_across_all_sweeps = np.sum(data_to_mask, axis=0) 
 
     indexes = np.argwhere(numbers_of_artefacts_in_channels_across_all_sweeps >=8).flatten()
 
     return indexes
 
 
-def trimData(
-    data: np.ndarray,
-    tags: pd.DataFrame,
-    fs: float,
-    start_time: float,
-    end_time: float,
-    behavior_csv: Optional[Union[str, Path]] = None
-) -> Tuple[np.ndarray, pd.DataFrame]:
+
+def trimData(data: np.ndarray, tags: pd.DataFrame, fs: float, start_time: float, end_time: float) -> Tuple[np.ndarray, pd.DataFrame]:
 
     if data.ndim != 2:
         raise ValueError("data must have shape (N_samples, N_channels)")
 
-    if "position" not in tags.columns:
-        raise ValueError("tags must contain a 'position' column")
+    required_columns = {"position", "is_target", "wynik"}
+    missing_columns = required_columns - set(tags.columns)
+
+    if missing_columns:
+        raise ValueError(f"tags is missing required columns: {missing_columns}")
 
     if start_time >= end_time:
         raise ValueError("start_time must be smaller than end_time")
 
-    if behavior_csv is not None:
-
-        behavior = pd.read_csv(behavior_csv)
-
-        required_columns = {"wzor.started", "is_target", "wynik"}
-        missing_columns = required_columns - set(behavior.columns)
-
-        if missing_columns:
-            raise ValueError(
-                f"Missing columns in behavioral CSV: {missing_columns}"
-            )
-
-        stimuli = (
-            behavior[behavior["wzor.started"].notna()]
-            .copy()
-            .reset_index()
+    tags = tags.copy()
+    if tags["is_target"].dtype != bool:
+        tags["is_target"] = (
+            tags["is_target"]
+            .astype(str)
+            .str.strip()
+            .str.lower()
+            .map({"true": True, "false": False})
         )
 
-        if len(stimuli) != len(tags):
-            raise ValueError(
-                f"Number of EEG tags ({len(tags)}) does not match "
-                f"number of CSV stimuli ({len(stimuli)})."
-            )
+    if tags["is_target"].isna().any():
+        raise ValueError("Column 'is_target' contains invalid values")
 
-        target_mask = stimuli["is_target"].eq(True).to_numpy()
-        target_indices = np.flatnonzero(target_mask)
+    target_mask = tags["is_target"].to_numpy(dtype=bool)
+    target_indices = np.flatnonzero(target_mask)
 
-        wynik_map = {
-            "trafienie": "TP",
-            "target_bez_reakcji": "FN",
-            "falszywy_alarm": "FP",
-            "poprawne_bez_reakcji": "TN",
-        }
+    wynik_map = {
+        "trafienie": "TP",
+        "target_bez_reakcji": "FN",
+        "falszywy_alarm": "FP",
+        "poprawne_bez_reakcji": "TN",
+    }
 
-        wynik = stimuli["wynik"].replace(wynik_map).to_numpy()
+    wynik = tags["wynik"].replace(wynik_map).to_numpy()
 
-        # Get original results for target stimuli
-        target_results = wynik[target_indices].copy()
+    target_results = wynik[target_indices].copy()
 
-        # Correct delayed responses:
-        # A TP registered during the following non-target
-        # is assigned to the preceding target.
+    for i, target_index in enumerate(target_indices):
 
-        for i, target_index in enumerate(target_indices):
+        if target_results[i] == "FN":
 
-            if target_results[i] == "FN":
+            next_index = target_index + 1
 
-                next_index = target_index + 1
+            if (next_index < len(tags) and not target_mask[next_index] and wynik[next_index] == "TP"):
+                target_results[i] = "TP"
 
-                if (
-                    next_index < len(stimuli)
-                    and not target_mask[next_index]
-                    and wynik[next_index] == "TP"
-                ):
-                    target_results[i] = "TP"
+    target_tags = tags.iloc[target_indices].copy()
+    target_tags["condition"] = target_results
 
-        # Select target tags ONCE, after processing all targets
-        target_tags = tags.iloc[target_indices].copy()
-
-        target_tags["condition"] = target_results
-
-        target_tags["csv_time"] = (
-            stimuli.iloc[target_indices]["wzor.started"].to_numpy()
-        )
-
-        target_tags["csv_row"] = (
-            stimuli.iloc[target_indices]["index"].to_numpy()
-        )
-
-        tags = target_tags
+    tags = target_tags
 
     start_offset = round(start_time * fs)
     end_offset = round(end_time * fs)
@@ -168,10 +150,7 @@ def trimData(
     if epochs:
         trimmed_data = np.stack(epochs, axis=2)
     else:
-        trimmed_data = np.empty(
-            (n_samples_epoch, data.shape[1], 0),
-            dtype=data.dtype
-        )
+        trimmed_data = np.empty((n_samples_epoch, data.shape[1], 0), dtype=data.dtype)
 
     accepted_tags = tags.loc[accepted_indices].copy()
 
