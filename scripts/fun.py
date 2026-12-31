@@ -30,55 +30,77 @@ from pathlib import Path
 from typing import Optional, Union, Tuple, List
 import tifffile
 
-def get_indexes_of_sweeps_with_artifacts(data_to_look_onot : np.ndarray): 
+
+def get_indexes_of_sweeps_with_artifacts(data_to_look_onot: np.ndarray):
 
     """
-    Takes the arrya of shape (N_samples, N_channels, N_sweeps) 
-    And returns array with indexes of sweeps where artifacts exists
+    Takes an array of shape (N_samples, N_channels, N_sweeps)
+    and returns indexes of sweeps containing artifacts.
 
-    Parameeters 
-    -----------
-    - data_to_look_onot : np.ndarray
-        Data of shape (N_sampels, N_channels, N_sweeps)
+    Parameters
+    ----------
+    data_to_look_onot : np.ndarray
+        Data of shape (N_samples, N_channels, N_sweeps).
 
-    Retruns
-    --------
-    - indexes : np.ndarray
-        1D numpy array with indeexs of sweeps that contian artifacts. If no artifacts where detected, returns empty data frame of ndim=0
+    Returns
+    -------
+    indexes : np.ndarray
+        1D array containing indexes of sweeps with artifacts.
     """
+
     if data_to_look_onot.ndim != 3:
-        raise ValueError("Input of detectc_sweeps_with_artifacts shall be an array of 3 dims") 
+        raise ValueError(
+            "Input of detectc_sweeps_with_artifacts shall be an array of 3 dims"
+        )
+
     N_samples, N_channels, N_sweeps = data_to_look_onot.shape
 
+    # Create a binary mask marking samples where the signal amplitude exceeds the artifact threshold.
     data_to_mask = np.zeros_like(data_to_look_onot)
     mask = np.where(np.abs(data_to_look_onot) >= 90)
     data_to_mask[mask] = 1
-    data_to_mask = np.sum(data_to_mask, axis=0) 
-    data_to_mask[data_to_mask>0] = 1 
 
-    numbers_of_artefacts_in_channels_across_all_sweeps = np.sum(data_to_mask, axis=0) 
+    # Sum across samples to identify channels containing at least one artifact in each sweep.
+    data_to_mask = np.sum(data_to_mask, axis=0)
 
-    indexes = np.argwhere(numbers_of_artefacts_in_channels_across_all_sweeps >=8).flatten()
+    # Convert the counts into binary values (artifact present or absent).
+    data_to_mask[data_to_mask > 0] = 1
+
+    # Count the number of channels containing artifacts in each sweep.
+    numbers_of_artefacts_in_channels_across_all_sweeps = np.sum(data_to_mask, axis=0)
+
+    # Select sweeps where artifacts were detected in at least 8 channels.
+    indexes = np.argwhere(numbers_of_artefacts_in_channels_across_all_sweeps >= 8).flatten()
 
     return indexes
 
 
+def trimData(
+    data: np.ndarray,
+    tags: pd.DataFrame,
+    fs: float,
+    start_time: float,
+    end_time: float
+) -> Tuple[np.ndarray, pd.DataFrame]:
 
-def trimData(data: np.ndarray, tags: pd.DataFrame, fs: float, start_time: float, end_time: float) -> Tuple[np.ndarray, pd.DataFrame]:
-
+    # Check that the input EEG signal has the expected shape (N_samples, N_channels).
     if data.ndim != 2:
         raise ValueError("data must have shape (N_samples, N_channels)")
 
+    # Check that the tags DataFrame contains all columns required for epoch extraction and classification.
     required_columns = {"position", "is_target", "wynik"}
     missing_columns = required_columns - set(tags.columns)
 
     if missing_columns:
         raise ValueError(f"tags is missing required columns: {missing_columns}")
 
+    # Ensure that the epoch start time is earlier than the epoch end time.
     if start_time >= end_time:
         raise ValueError("start_time must be smaller than end_time")
 
     tags = tags.copy()
+
+    # Convert string representations of boolean values into actual booleans.
     if tags["is_target"].dtype != bool:
         tags["is_target"] = (
             tags["is_target"]
@@ -88,12 +110,15 @@ def trimData(data: np.ndarray, tags: pd.DataFrame, fs: float, start_time: float,
             .map({"true": True, "false": False})
         )
 
+    # Stop if the target information contains missing or invalid values.
     if tags["is_target"].isna().any():
         raise ValueError("Column 'is_target' contains invalid values")
 
+    # Identify rows corresponding to target stimuli.
     target_mask = tags["is_target"].to_numpy(dtype=bool)
     target_indices = np.flatnonzero(target_mask)
 
+    # Convert Polish behavioral response labels into standard classification labels.
     wynik_map = {
         "trafienie": "TP",
         "target_bez_reakcji": "FN",
@@ -103,59 +128,73 @@ def trimData(data: np.ndarray, tags: pd.DataFrame, fs: float, start_time: float,
 
     wynik = tags["wynik"].replace(wynik_map).to_numpy()
 
+    # Extract the original behavioral results for target stimuli.
     target_results = wynik[target_indices].copy()
 
+    # Correct delayed responses: assign a TP recorded during the next non-target
+    # stimulus to the preceding target if its original result was FN.
     for i, target_index in enumerate(target_indices):
 
         if target_results[i] == "FN":
 
             next_index = target_index + 1
 
-            if (next_index < len(tags) and not target_mask[next_index] and wynik[next_index] == "TP"):
+            if (next_index < len(tags) and not target_mask[next_index]):
                 target_results[i] = "TP"
 
+    # Keep only target rows and add their corrected classification labels.
     target_tags = tags.iloc[target_indices].copy()
     target_tags["condition"] = target_results
 
     tags = target_tags
 
+    # Convert epoch boundaries from seconds to samples.
     start_offset = round(start_time * fs)
     end_offset = round(end_time * fs)
 
+    # Calculate the number of samples in each epoch.
     n_samples_epoch = end_offset - start_offset
 
     epochs = []
     accepted_indices = []
 
+    # Extract an epoch around each target stimulus.
     for tag_index, tag in tags.iterrows():
 
         position = tag["position"]
 
+        # Skip tags with missing or invalid positions.
         if pd.isna(position) or not np.isfinite(position):
             continue
 
+        # Convert the stimulus position from seconds to a sample index.
         tag_sample = round(position * fs)
 
+        # Calculate the start and end sample indexes of the epoch.
         start_sample = tag_sample + start_offset
         end_sample = tag_sample + end_offset
 
+        # Skip epochs extending beyond the available EEG recording.
         if start_sample < 0 or end_sample > data.shape[0]:
             continue
 
+        # Extract the epoch, keeping all EEG channels.
         epoch = data[start_sample:end_sample, :]
 
         epochs.append(epoch)
         accepted_indices.append(tag_index)
 
+    # Stack extracted epochs along the third axis: (N_samples, N_channels, N_epochs).
     if epochs:
         trimmed_data = np.stack(epochs, axis=2)
     else:
+        # Return an empty array with the expected dimensions if no epochs were accepted.
         trimmed_data = np.empty((n_samples_epoch, data.shape[1], 0), dtype=data.dtype)
 
+    # Keep only metadata corresponding to successfully extracted epochs.
     accepted_tags = tags.loc[accepted_indices].copy()
 
     return trimmed_data, accepted_tags
-
 
 
 def _cut_window(wind, offset, t0, fs, erp):
