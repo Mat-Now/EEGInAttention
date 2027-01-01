@@ -82,7 +82,7 @@ def test_compute_erp_invalid_mode():
 
 def test_compute_erp_returns_expected_amplitudes():
     # Parameters for the mock signal
-    N_samples = 666
+    N_samples = 5000
     N_channels = 3
     N_sweeps = 10
     t0_s = 0.5  # plateau at 0.5 seconds
@@ -100,7 +100,6 @@ def test_compute_erp_returns_expected_amplitudes():
     n_frames = 1
     frame_ms = 800
     return_latency = False
-    t0 = 800
 
     # Call compute_erp
     erp_result = compute_erp(mock_signal, window, mode, t0, fs, baseline, n_frames, frame_ms, return_latency)
