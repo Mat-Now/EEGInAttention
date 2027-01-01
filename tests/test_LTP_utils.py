@@ -103,13 +103,13 @@ def test_clean_artefacts_30s_no_artefacts_shape(monkeypatch):
     fs = 512
     chunk_samples = 30 * fs
     n_channels = 4
-    n_samples = 60 * fs  # 60 sekund danych, żeby bez problemu zmieścić bufor 29.2s
+    n_samples = 60 * fs  # 60 seconds of data
 
     data = np.random.randn(n_samples, n_channels)
     target_sweeps = np.array([35 * fs, 45 * fs, 55 * fs])
     threshold = 10.0
 
-    # Mockujemy funkcję pomocniczą: brak artefaktów
+    # Mocking helper function - no artefacts
     monkeypatch.setattr(
         fun,
         "_get_indexes_above_threshold_LTP",

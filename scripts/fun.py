@@ -428,8 +428,8 @@ def clean_artefacts_30s(data : np.ndarray,
     CHUNK_DURATION = 30 # s
     CHUNK_SAMPLES = 30*fs
     TIME_TO_LOOK_BACK_ONTO = CHUNK_DURATION - SWEEP_DURATION
-    SAMPLES_TO_LOOK_BACK_ONTO = TIME_TO_LOOK_BACK_ONTO*fs 
-    SAMPLES_TO_LOOK_FORWARD_TO = SWEEP_DURATION*fs
+    SAMPLES_TO_LOOK_BACK_ONTO = int(TIME_TO_LOOK_BACK_ONTO*fs) 
+    SAMPLES_TO_LOOK_FORWARD_TO = int(SWEEP_DURATION*fs)
 
     if data.ndim != 2:
         raise ValueError("Providede data has to be 3 dimensional")
@@ -440,7 +440,7 @@ def clean_artefacts_30s(data : np.ndarray,
 
     for target_index in target_sweeps:
 
-        sweep = data[target_index-SAMPLES_TO_LOOK_BACK_ONTO:target_index+SAMPLES_TO_LOOK_FORWARD_TO,:]
+        sweep = data[target_index-SAMPLES_TO_LOOK_BACK_ONTO:target_index+SAMPLES_TO_LOOK_FORWARD_TO+1,:]
 
         buffer = data[:target_index-SAMPLES_TO_LOOK_BACK_ONTO, :]
 
