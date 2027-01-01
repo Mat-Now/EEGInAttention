@@ -448,7 +448,7 @@ def clean_artefacts_30s(data : np.ndarray,
 
         if len(indexes_of_artefacts) == 0:
 
-            return sweep
+            outputs.append(sweep)
 
         else:
 
@@ -459,5 +459,9 @@ def clean_artefacts_30s(data : np.ndarray,
 
             sweep = _add_samples(sweep, buffer, threshold, CHUNK_SAMPLES)
 
-            return sweep
+            outputs.append(sweep)
+
+    output_dataset = np.stack(outputs, axis=2)
+
+    return output_dataset
 
