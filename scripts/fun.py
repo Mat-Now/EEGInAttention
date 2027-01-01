@@ -355,7 +355,7 @@ LTP utils functions
 """
 
 
-def get_indexes_above_threshold_LTP(data, threshold):
+def _get_indexes_above_threshold_LTP(data, threshold):
     """
     Get the 1D array of indexes where values in a 2D array are above the given threshold.
 
@@ -381,3 +381,83 @@ def get_indexes_above_threshold_LTP(data, threshold):
 
     # Convert the set to a sorted 1D numpy array
     return np.array(sorted(indexes)) if indexes else np.array([])
+
+
+
+def _add_samples(sweep, buffer, threshold, target_samples):
+
+    sampels_to_add = target_samples - sweep.shape[0]
+
+
+    if sampels_to_add == 0 :
+        return sweep
+    
+    else: 
+
+        if sampels_to_add> buffer.shape[0]:
+            
+            return np.nan
+
+        sweep = np.vstack([buffer[-sampels_to_add:], sweep])
+
+        indexes_of_artefacts = _get_indexes_above_threshold_LTP(sweep, threshold)
+
+        if len(indexes_of_artefacts) == 0:
+            
+            return sweep
+
+        mask = np.ones(sweep.shape[0], dtype=bool)
+        mask[indexes_of_artefacts] = False
+
+        sweep = sweep[mask, :]
+
+        return _add_samples(sweep, buffer[:-sampels_to_add], threshold, target_samples)
+
+
+def clean_artefacts_30s(data : np.ndarray,
+                        target_sweeps : np.ndarray,
+                        threshold : float,
+                        fs : int = 512):
+    
+    """
+    Each sweep should last 800 ms
+    
+    """
+
+    SWEEP_DURATION = 0.8 # s
+    CHUNK_DURATION = 30 # s
+    CHUNK_SAMPLES = 30*fs
+    TIME_TO_LOOK_BACK_ONTO = CHUNK_DURATION - SWEEP_DURATION
+    SAMPLES_TO_LOOK_BACK_ONTO = TIME_TO_LOOK_BACK_ONTO*fs 
+    SAMPLES_TO_LOOK_FORWARD_TO = SWEEP_DURATION*fs
+
+    if data.ndim != 2:
+        raise ValueError("Providede data has to be 3 dimensional")
+    
+    N_sampels, N_channels = data.shape
+
+    outputs = []
+
+    for target_index in target_sweeps:
+
+        sweep = data[target_index-SAMPLES_TO_LOOK_BACK_ONTO:target_index+SAMPLES_TO_LOOK_FORWARD_TO,:]
+
+        buffer = data[:target_index-SAMPLES_TO_LOOK_BACK_ONTO, :]
+
+        indexes_of_artefacts = _get_indexes_above_threshold_LTP(sweep, threshold)
+
+        if len(indexes_of_artefacts) == 0:
+
+            return sweep
+
+        else:
+
+            mask = np.ones(sweep.shape[0], dtype=bool)
+            mask[indexes_of_artefacts] = False
+
+            sweep = sweep[mask, :]
+
+            sweep = _add_samples(sweep, buffer, threshold, CHUNK_SAMPLES)
+
+            return sweep
+
