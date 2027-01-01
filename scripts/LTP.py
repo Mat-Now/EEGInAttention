@@ -6,6 +6,7 @@ import scipy.signal as ss
 import matplotlib.pyplot as plt
 
 
+
 path_to_data = "/home/mateusz/MyFolder/Studia/Pracowania_EEG/Projekt/scripts/data/RAW/BADANY_1.tiff"
 path_to_tags = "/home/mateusz/MyFolder/Studia/Pracowania_EEG/Projekt/scripts/data/TAGS/BADANY_1.csv"
 fs = 512
@@ -29,28 +30,6 @@ samples_where_targets_begin = samples_where_targets_begin.astype(int)
 
 
 
-# Triming
-# trimedData, aceptedTags = fun.trimData(data, tags, fs, start_time=-4, end_time=0.8)
-# 
-# indexes_of_sweeps_with_artefacts_in_4s = fun.get_indexes_of_sweeps_with_artifacts(trimedData, threshold=300)
-# indexes_of_sweeps_withouth_artefats_in_4s = np.setdiff1d(np.arange(0, trimedData.shape[-1]), indexes_of_sweeps_with_artefacts_in_4s)
-# 
-# mask = np.isin(indexes_of_targets, indexes_of_sweeps_withouth_artefats_in_4s)
-# indexes_of_clean_targets = indexes_of_targets[mask]
-
-
-
-"""Tu zaczyna się już funkcja"""
-
-
-
-
-    
-
-
-
-
-clean_artefacts_30s(trimedData, indexes_of_clean_targets, 90, fs)
+trimedData = fun.clean_artefacts_30s(data, samples_where_targets_begin, 500, fs)
 
 print(trimedData.shape)
-print(aceptedTags.head())
