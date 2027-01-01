@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Optional, Union, Tuple, List
 import tifffile
 
-def get_indexes_of_sweeps_with_artifacts(data_to_look_onot : np.ndarray): 
+def get_indexes_of_sweeps_with_artifacts(data_to_look_onot : np.ndarray,
+                                         threshold : float = 90): 
 
     """
     Takes the arrya of shape (N_samples, N_channels, N_sweeps) 
@@ -30,12 +31,15 @@ def get_indexes_of_sweeps_with_artifacts(data_to_look_onot : np.ndarray):
     - indexes : np.ndarray
         1D numpy array with indeexs of sweeps that contian artifacts. If no artifacts where detected, returns empty data frame of ndim=0
     """
+
+    # THRESHOLD = 90 # based on the article itself
+
     if data_to_look_onot.ndim != 3:
         raise ValueError("Input of detectc_sweeps_with_artifacts shall be an array of 3 dims") 
     N_samples, N_channels, N_sweeps = data_to_look_onot.shape
 
     data_to_mask = np.zeros_like(data_to_look_onot)
-    mask = np.where(np.abs(data_to_look_onot) >= 90)
+    mask = np.where(np.abs(data_to_look_onot) >= threshold)
     data_to_mask[mask] = 1
     data_to_mask = np.sum(data_to_mask, axis=0) #Result in array of shape (N_channels, N_sweeps)
     data_to_mask[data_to_mask>0] = 1 #previous operation will return the numbers of artefacts in single sweep. We will reject that information 
