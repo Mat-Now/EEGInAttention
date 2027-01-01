@@ -4,6 +4,40 @@ import numpy as np
 
 from obci_readmanager.signal_processing.read_manager import ReadManager
 
+def _find_iti(is_target):
+
+    cum_zeros = np.cumsum(~is_target)
+
+    shifted_zeros = np.roll(cum_zeros, 1)
+    shifted_zeros[0] = 0
+
+    iti_at_targets = np.diff(shifted_zeros[is_target], prepend=0)
+
+    iti_values_column = np.zeros_like(cum_zeros)
+    iti_values_column[is_target] = iti_at_targets
+
+    return iti_values_column 
+
+
+
+def read_psychopy_csv(path_to_csv):
+    df = pd.read_csv(path_to_csv, usecols=["is_target","wynik"])
+    df.dropna(inplace=True)
+
+    wynik_map = {
+        "poprawne_bez_reakcji": "TN",
+        "trafienie": "TP",
+        "target_bez_reakcji": "FN",
+        "falszywy_alarm": "FP",
+    }
+    df["wynik"] = df["wynik"].replace(wynik_map)
+
+    is_target = df["is_target"].to_numpy().astype(bool)
+
+    df["iti"] = _find_iti(is_target)
+
+    return df
+
 
 def read_obci_raw(project_name : str):
 
