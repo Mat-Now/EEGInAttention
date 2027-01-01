@@ -1,6 +1,7 @@
 import numpy as np
 import math 
 import sys
+import tqdm
 
 from pathlib import Path
 from scipy.signal import periodogram
@@ -438,8 +439,8 @@ def clean_artefacts_30s(
     """
     # Define time window parameters (in seconds) and convert them to sample counts
     SWEEP_DURATION = 0.8  # s
-    CHUNK_DURATION = 30  # s
-    CHUNK_SAMPLES = CHUNK_DURATION * fs
+    CHUNK_DURATION = 33.2  # s
+    CHUNK_SAMPLES = int(CHUNK_DURATION * fs)
     TIME_TO_LOOK_BACK_ONTO = CHUNK_DURATION - SWEEP_DURATION
     SAMPLES_TO_LOOK_BACK_ONTO = int(TIME_TO_LOOK_BACK_ONTO * fs)
     SAMPLES_TO_LOOK_FORWARD_TO = int(SWEEP_DURATION * fs)
@@ -450,7 +451,7 @@ def clean_artefacts_30s(
 
     outputs = []
 
-    for target_index in target_sweeps:
+    for target_index in tqdm.tqdm(target_sweeps, desc="Removal of artefacts from sweeps…"):
         # Extract the 30s window around the current target index
         sweep = data[
             target_index - SAMPLES_TO_LOOK_BACK_ONTO : target_index + SAMPLES_TO_LOOK_FORWARD_TO + 1,
