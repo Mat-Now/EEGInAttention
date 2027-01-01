@@ -355,34 +355,9 @@ LTP utils functions
 """
 
 
-def _get_indexes_above_threshold_LTP(data, threshold):
-    """
-    Get the 1D array of indexes where values in a 2D array are above the given threshold.
-
-    Parameters:
-    - data (np.ndarray): 2D array to check.
-    - threshold (float): Threshold value.
-
-    Returns:
-    - np.ndarray: 1D array of unique indexes where values are above the threshold.
-    """
-    if data.ndim != 2:
-        raise ValueError("Input data must be a 2D array.")
-
-    # Initialize an empty set to store unique indexes
-    indexes = set()
-
-    # Iterate over each row in the 2D array
-    for i in range(data.shape[0]):
-        # Find indexes where values are above the threshold in the current row
-        row_indexes = np.where(data[i, :] >= threshold)[0]
-        # Add these indexes to the set
-        if len(row_indexes) != 0:
-            indexes.update([i])
-
-    # Convert the set to a sorted 1D numpy array
-    return np.array(sorted(indexes)) if indexes else np.array([])
-
+def _get_indexes_above_threshold_LTP(data: np.ndarray, threshold: float) -> np.ndarray:
+    # Zwraca posortowane indeksy wierszy (próbek), w których którykolwiek kanał przekracza próg
+    return np.flatnonzero(np.any(np.abs(data) > threshold, axis=1))
 
 
 
