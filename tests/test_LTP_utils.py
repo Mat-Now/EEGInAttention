@@ -50,7 +50,6 @@ def test_add_samples_correc_addition():
     # Arange
     sweep = np.zeros((10,3))
     buffer = np.zeros((100, 3))
-    sweep[0,:] = 5
     threshold = 3
 
     # Act
@@ -66,9 +65,8 @@ def test_add_samples_correc_addition():
 def test_add_samples_nan_values():
 
     # Arange
-    sweep = np.zeros((10,3))
+    sweep = np.zeros((8,3))
     buffer = np.zeros((3, 3))
-    sweep[0,:] = 5
     threshold = 3
 
     # Act
@@ -87,7 +85,6 @@ def test_add_samples_handling_artefacts_in_buffer():
     buffer = np.zeros((100, 3))
     buffer[11::2,:] = 5
 
-    sweep[0,:] = 5
     threshold = 3
 
     # Act

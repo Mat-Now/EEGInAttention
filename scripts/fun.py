@@ -377,64 +377,63 @@ def _get_indexes_above_threshold_LTP(data, threshold):
         # Find indexes where values are above the threshold in the current row
         row_indexes = np.where(data[i, :] >= threshold)[0]
         # Add these indexes to the set
-        indexes.update(row_indexes)
+        if len(row_indexes) != 0:
+            indexes.update([i])
 
     # Convert the set to a sorted 1D numpy array
     return np.array(sorted(indexes)) if indexes else np.array([])
 
 
 
+
 def _add_samples(sweep, buffer, threshold, target_samples):
-
     """
-        Recursively prepend artifact-free samples from a buffer to a sweep until it reaches the target length.
+    Prepend artifact-free samples from a buffer to a sweep until it reaches the target length.
 
-        Parameters
-        ----------
-        sweep : np.ndarray
-            2D array of shape (n_samples, n_channels) representing the current sweep.
-        buffer : np.ndarray
-            2D array of shape (n_buffer_samples, n_channels) containing preceding samples
-            available to fill missing rows.
-        threshold : float
-            Amplitude threshold used to detect artifacts in the sweep.
-        target_samples : int
-            Desired number of samples (rows) along axis 0 in the returned sweep.
+    Parameters
+    ----------
+    sweep : np.ndarray
+        2D array of shape (n_samples, n_channels) representing the current (already cleaned) sweep.
+    buffer : np.ndarray
+        2D array of shape (n_buffer_samples, n_channels) containing preceding samples
+        available to fill missing rows.
+    threshold : float
+        Amplitude threshold used to detect artifacts in the buffer.
+    target_samples : int
+        Desired number of samples (rows) along axis 0 in the returned sweep.
 
-        Returns
-        -------
-        np.ndarray or float
-            2D array of shape (target_samples, n_channels) with artifacts removed,
-            or ``np.nan`` if the buffer does not contain enough clean samples to reach ``target_samples``.
+    Returns
+    -------
+    np.ndarray or float
+        2D array of shape (target_samples, n_channels) with artifacts removed,
+        or ``np.nan`` if the buffer does not contain enough clean samples.
     """
-    
-    sampels_to_add = target_samples - sweep.shape[0]
+    samples_to_add = target_samples - sweep.shape[0]
 
-    # Base case: sweep already has the required number of samples
-    if sampels_to_add == 0 :
-        return sweep
-    
-    # Base case: not enough samples left in the buffer to complete the sweep
-    if sampels_to_add> buffer.shape[0]:
+    # Sweep already has enough samples
+    if samples_to_add <= 0:
+        return sweep[:target_samples]
+
+    # Quick check before filtering: raw buffer is already too short
+    if samples_to_add > buffer.shape[0]:
         return np.nan
-        
-    #Prepend the last `samples_to_add` rows from the buffer to the current sweep
-    sweep = np.vstack([buffer[-sampels_to_add:], sweep])
 
-    # Check the updated sweep for artifacts exceeding the threshold
-    indexes_of_artefacts = _get_indexes_above_threshold_LTP(sweep, threshold)
+    # Filter all artifacts out of the buffer in one pass
+    indexes_of_artefacts = _get_indexes_above_threshold_LTP(buffer, threshold)
+    if len(indexes_of_artefacts) > 0:
+        mask = np.ones(buffer.shape[0], dtype=bool)
+        mask[indexes_of_artefacts] = False
+        clean_buffer = buffer[mask, :]
+    else:
+        clean_buffer = buffer
 
-    # If no artifacts are found, the sweep is complete and clean
-    if len(indexes_of_artefacts) == 0:    
-        return sweep
+    # Check if enough clean samples remain after filtering
+    if samples_to_add > clean_buffer.shape[0]:
+        return np.nan
 
-    # Filter out rows containing artifacts using a boolean mask
-    mask = np.ones(sweep.shape[0], dtype=bool)
-    mask[indexes_of_artefacts] = False
-    sweep = sweep[mask, :]
+    # Prepend the last `samples_to_add` clean samples to the sweep
+    return np.vstack([clean_buffer[-samples_to_add:], sweep])
 
-    # Recursively fill the newly created gap using the remaining buffer
-    return _add_samples(sweep, buffer[:-sampels_to_add], threshold, target_samples)
 
 
 def clean_artefacts_30s(
