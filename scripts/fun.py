@@ -386,81 +386,123 @@ def _get_indexes_above_threshold_LTP(data, threshold):
 
 def _add_samples(sweep, buffer, threshold, target_samples):
 
+    """
+        Recursively prepend artifact-free samples from a buffer to a sweep until it reaches the target length.
+
+        Parameters
+        ----------
+        sweep : np.ndarray
+            2D array of shape (n_samples, n_channels) representing the current sweep.
+        buffer : np.ndarray
+            2D array of shape (n_buffer_samples, n_channels) containing preceding samples
+            available to fill missing rows.
+        threshold : float
+            Amplitude threshold used to detect artifacts in the sweep.
+        target_samples : int
+            Desired number of samples (rows) along axis 0 in the returned sweep.
+
+        Returns
+        -------
+        np.ndarray or float
+            2D array of shape (target_samples, n_channels) with artifacts removed,
+            or ``np.nan`` if the buffer does not contain enough clean samples to reach ``target_samples``.
+    """
+    
     sampels_to_add = target_samples - sweep.shape[0]
 
-
+    # Base case: sweep already has the required number of samples
     if sampels_to_add == 0 :
         return sweep
     
-    else: 
+    # Base case: not enough samples left in the buffer to complete the sweep
+    if sampels_to_add> buffer.shape[0]:
+        return np.nan
+        
+    #Prepend the last `samples_to_add` rows from the buffer to the current sweep
+    sweep = np.vstack([buffer[-sampels_to_add:], sweep])
 
-        if sampels_to_add> buffer.shape[0]:
-            
-            return np.nan
+    # Check the updated sweep for artifacts exceeding the threshold
+    indexes_of_artefacts = _get_indexes_above_threshold_LTP(sweep, threshold)
 
-        sweep = np.vstack([buffer[-sampels_to_add:], sweep])
+    # If no artifacts are found, the sweep is complete and clean
+    if len(indexes_of_artefacts) == 0:    
+        return sweep
 
-        indexes_of_artefacts = _get_indexes_above_threshold_LTP(sweep, threshold)
+    # Filter out rows containing artifacts using a boolean mask
+    mask = np.ones(sweep.shape[0], dtype=bool)
+    mask[indexes_of_artefacts] = False
+    sweep = sweep[mask, :]
 
-        if len(indexes_of_artefacts) == 0:
-            
-            return sweep
-
-        mask = np.ones(sweep.shape[0], dtype=bool)
-        mask[indexes_of_artefacts] = False
-
-        sweep = sweep[mask, :]
-
-        return _add_samples(sweep, buffer[:-sampels_to_add], threshold, target_samples)
+    # Recursively fill the newly created gap using the remaining buffer
+    return _add_samples(sweep, buffer[:-sampels_to_add], threshold, target_samples)
 
 
-def clean_artefacts_30s(data : np.ndarray,
-                        target_sweeps : np.ndarray,
-                        threshold : float,
-                        fs : int = 512):
-    
+def clean_artefacts_30s(
+    data: np.ndarray,
+    target_sweeps: np.ndarray,
+    threshold: float,
+    fs: int = 512,
+):
     """
-    Each sweep should last 800 ms
-    
-    """
+    Cleans the data out of artifacts for the 30s paradigm.
 
-    SWEEP_DURATION = 0.8 # s
-    CHUNK_DURATION = 30 # s
-    CHUNK_SAMPLES = 30*fs
+    Parameters
+    ----------
+    data : np.ndarray
+        2D array to cut the sweeps from, of shape (N_samples, N_channels).
+    target_sweeps : np.ndarray
+        Array containing indices where targets are located.
+    threshold : float
+        Threshold for artifacts.
+    fs : int
+        Sampling frequency in Hz.
+
+    Returns
+    -------
+    output_dataset : np.ndarray
+        3D array of shape (30 * fs, N_channels, N_sweeps).
+    """
+    # Define time window parameters (in seconds) and convert them to sample counts
+    SWEEP_DURATION = 0.8  # s
+    CHUNK_DURATION = 30  # s
+    CHUNK_SAMPLES = CHUNK_DURATION * fs
     TIME_TO_LOOK_BACK_ONTO = CHUNK_DURATION - SWEEP_DURATION
-    SAMPLES_TO_LOOK_BACK_ONTO = int(TIME_TO_LOOK_BACK_ONTO*fs) 
-    SAMPLES_TO_LOOK_FORWARD_TO = int(SWEEP_DURATION*fs)
+    SAMPLES_TO_LOOK_BACK_ONTO = int(TIME_TO_LOOK_BACK_ONTO * fs)
+    SAMPLES_TO_LOOK_FORWARD_TO = int(SWEEP_DURATION * fs)
 
+    # Validate input dimensionality
     if data.ndim != 2:
-        raise ValueError("Providede data has to be 3 dimensional")
-    
-    N_sampels, N_channels = data.shape
+        raise ValueError("Provided data has to be 2 dimensional")
 
     outputs = []
 
     for target_index in target_sweeps:
+        # Extract the 30s window around the current target index
+        sweep = data[
+            target_index - SAMPLES_TO_LOOK_BACK_ONTO : target_index + SAMPLES_TO_LOOK_FORWARD_TO + 1,
+            :,
+        ]
 
-        sweep = data[target_index-SAMPLES_TO_LOOK_BACK_ONTO:target_index+SAMPLES_TO_LOOK_FORWARD_TO+1,:]
+        # Store preceding samples to backfill any removed artifacts
+        buffer = data[: target_index - SAMPLES_TO_LOOK_BACK_ONTO, :]
 
-        buffer = data[:target_index-SAMPLES_TO_LOOK_BACK_ONTO, :]
-
+        # Detect artifact sample indices exceeding the threshold
         indexes_of_artefacts = _get_indexes_above_threshold_LTP(sweep, threshold)
 
         if len(indexes_of_artefacts) == 0:
-
+            # No artifacts found; keep the sweep as is
             outputs.append(sweep)
-
         else:
-
+            # Create a boolean mask to drop rows containing artifacts
             mask = np.ones(sweep.shape[0], dtype=bool)
             mask[indexes_of_artefacts] = False
-
             sweep = sweep[mask, :]
 
+            # Recursively prepend clean samples from the buffer to restore chunk length
             sweep = _add_samples(sweep, buffer, threshold, CHUNK_SAMPLES)
-
             outputs.append(sweep)
 
+    # Stack all cleaned sweeps along the third axis -> (CHUNK_SAMPLES, N_channels, N_sweeps)
     output_dataset = np.stack(outputs, axis=2)
 
     return output_dataset
