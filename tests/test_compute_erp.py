@@ -38,6 +38,19 @@ def create_mock_signal(N_samples, N_channels, N_sweeps, t0, A, fs):
 
     return signal
 
+def create_mock_plateau(N_samples, N_channels, N_sweeps, onset_s, A, fs, width_ms=200):
+    """
+    NOWY generator: fragment o stałej wartości A (plateau) zamiast jednej próbki.
+
+    onset_s  : początek plateau w SEKUNDACH od początku tablicy
+    width_ms : długość plateau w ms
+    [tylko wtedy średnia z okna wynosi dokładnie A]
+    """
+    signal = np.zeros((N_sweeps, N_samples, N_channels))
+    start = int(round(onset_s * fs))
+    stop = start + int(round(width_ms * fs / 1000))
+    signal[:, start:stop, :] = A
+    return signal
 
 def test_ksztalt_wyniku():
     epochs = np.zeros((10, 1000, 3))
@@ -72,15 +85,16 @@ def test_compute_erp_returns_expected_amplitudes():
     N_samples = 666
     N_channels = 3
     N_sweeps = 10
-    t_signal = 1  # Peak at 1 seconds
-    A = 1.0   # Amplitude of the peak
+    t0_s = 0.5  # plateau at 0.5 seconds
+    A = 1.0   # Amplitude of the plateau
     fs = 512  # Sampling frequency
 
     # Create mock signal
-    mock_signal = create_mock_signal(N_samples, N_channels, N_sweeps, t_signal, A, fs)
+    mock_signal = create_mock_plateau(N_samples, N_channels, N_sweeps, t0_s, A, fs,width_ms=200)
 
     # Parameters for compute_erp
-    window = [100, 200]  # Window in ms
+    t0=0
+    window = [520, 600]  # Window in ms
     mode = "mean"  # Compute mean
     baseline = None  # No baseline subtraction
     n_frames = 1
