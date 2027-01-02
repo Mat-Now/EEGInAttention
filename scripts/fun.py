@@ -194,6 +194,19 @@ def _cut_window(wind, offset, t0, fs, erp):
 
 def compute_erp(epochs, window, mode, t0, fs=512, baseline=None,
                 n_frames=1, frame_ms=800, return_latency=False):
+    
+    """
+    epochs   : (n_epok, n_samples, n_ch), epoki jednej grupy (hit/miss)
+    window   : (start_ms, end_ms) okna komponentu względem początku bodźca
+    mode     : "P" (maksimum), "N" (minimum), "mean" (średnia z okna)
+    t0       : czas [ms] pierwszej próbki epoki względem targetu
+    baseline : (start_ms, end_ms) okna odniesienia albo None
+    n_frames : ile bodźców (immediate 1, short-term 5, long-term 40)
+    frame_ms : odstęp między początkami bodźców
+    return_latency : zwraca latencje
+    zwraca   : (n_frames, n_ch)
+    """
+
     if epochs.ndim != 3:
         raise ValueError("epochs musi mieć kształt (n_epok, n_samples, n_ch)")
     if mode not in ("P", "N", "mean"):
