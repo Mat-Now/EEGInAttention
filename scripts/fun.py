@@ -450,11 +450,11 @@ def clean_artefacts_30s(
     """
     # Define time window parameters (in seconds) and convert them to sample counts
     SWEEP_DURATION = 0.8  # s
-    CHUNK_DURATION = 33.2  # s
-    CHUNK_SAMPLES = int(CHUNK_DURATION * fs)
+    CHUNK_DURATION = 32.4  # s
     # TIME_TO_LOOK_BACK_ONTO = CHUNK_DURATION - SWEEP_DURATION
     SAMPLES_TO_LOOK_BACK_ONTO = int(CHUNK_DURATION * fs)
     SAMPLES_TO_LOOK_FORWARD_TO = int(SWEEP_DURATION * fs)
+    CHUNK_SAMPLES = SAMPLES_TO_LOOK_BACK_ONTO + SAMPLES_TO_LOOK_FORWARD_TO
 
     # Validate input dimensionality
     if data.ndim != 2:
@@ -489,6 +489,7 @@ def clean_artefacts_30s(
             outputs.append(sweep)
 
     # Stack all cleaned sweeps along the third axis -> (CHUNK_SAMPLES, N_channels, N_sweeps)
+    outputs = [output for output in outputs if type(output)==np.ndarray]
     output_dataset = np.stack(outputs, axis=2)
 
     return output_dataset

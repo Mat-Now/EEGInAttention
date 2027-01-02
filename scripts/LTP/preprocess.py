@@ -104,6 +104,7 @@ def main():
     p300 = fun._smooth_p3_frames(output)
 
     print("P300 computed")
+    print(f"\t {p300.shape}")
 
     print("-----------------------------------")
     print("\t SAVING")
