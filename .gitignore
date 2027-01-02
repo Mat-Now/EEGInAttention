@@ -9,3 +9,4 @@ pilot_data
 .pytest_cache
 scripts/data/
 raw_data/
+scripts/LTP_tests
