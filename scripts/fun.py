@@ -1,6 +1,7 @@
 import numpy as np
 import math 
 import sys
+import tqdm
 
 from pathlib import Path
 from scipy.signal import periodogram
@@ -14,24 +15,8 @@ from pathlib import Path
 from typing import Optional, Union, Tuple, List
 import tifffile
 
-import numpy as np
-import math 
-import sys
-
-from pathlib import Path
-from scipy.signal import periodogram
-
-ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
-
-import pandas as pd
-from pathlib import Path
-from typing import Optional, Union, Tuple, List
-import tifffile
-
-
-def get_indexes_of_sweeps_with_artifacts(data_to_look_onot: np.ndarray):
+def get_indexes_of_sweeps_with_artifacts(data_to_look_onot : np.ndarray,
+                                         threshold : float = 90): 
 
     """
     Takes an array of shape (N_samples, N_channels, N_sweeps)
@@ -57,7 +42,7 @@ def get_indexes_of_sweeps_with_artifacts(data_to_look_onot: np.ndarray):
 
     # Create a binary mask marking samples where the signal amplitude exceeds the artifact threshold.
     data_to_mask = np.zeros_like(data_to_look_onot)
-    mask = np.where(np.abs(data_to_look_onot) >= 90)
+    mask = np.where(np.abs(data_to_look_onot) >= threshold)
     data_to_mask[mask] = 1
 
     # Sum across samples to identify channels containing at least one artifact in each sweep.
@@ -200,8 +185,8 @@ def trimData(
 def _cut_window(wind, offset, t0, fs, erp):
     start_probki = int(round((wind[0] + offset - t0) * fs / 1000))
     koniec_probki = int(round((wind[1] + offset - t0) * fs / 1000))
-    if start_probki < 0 or koniec_probki > erp.shape[0] or start_probki >= koniec_probki:
-        raise ValueError(f"okno i offset  wychodza poza dane")
+    # if start_probki < 0 or koniec_probki > erp.shape[0] or start_probki >= koniec_probki:
+        # raise ValueError(f"okno i offset  wychodza poza dane")
 
     return start_probki, erp[start_probki:koniec_probki, :]
 
@@ -361,3 +346,158 @@ def implement_fft(data : np.ndarray,
     output = _compute_fft_on_chunks(trimed_data, freqs_interval, fs)
 
     return output
+
+
+
+"""
+LTP utils functions
+"""
+
+
+def _get_indexes_above_threshold_LTP(data: np.ndarray, threshold: float) -> np.ndarray:
+    # Zwraca posortowane indeksy wierszy (próbek), w których którykolwiek kanał przekracza próg
+    return np.flatnonzero(np.any(np.abs(data) > threshold, axis=1))
+
+
+
+def _add_samples(sweep, buffer, threshold, target_samples):
+    """
+    Prepend artifact-free samples from a buffer to a sweep until it reaches the target length.
+
+    Parameters
+    ----------
+    sweep : np.ndarray
+        2D array of shape (n_samples, n_channels) representing the current (already cleaned) sweep.
+    buffer : np.ndarray
+        2D array of shape (n_buffer_samples, n_channels) containing preceding samples
+        available to fill missing rows.
+    threshold : float
+        Amplitude threshold used to detect artifacts in the buffer.
+    target_samples : int
+        Desired number of samples (rows) along axis 0 in the returned sweep.
+
+    Returns
+    -------
+    np.ndarray or float
+        2D array of shape (target_samples, n_channels) with artifacts removed,
+        or ``np.nan`` if the buffer does not contain enough clean samples.
+    """
+    samples_to_add = target_samples - sweep.shape[0]
+
+    # Sweep already has enough samples
+    if samples_to_add <= 0:
+        return sweep[:target_samples]
+
+    # Quick check before filtering: raw buffer is already too short
+    if samples_to_add > buffer.shape[0]:
+        return np.nan
+
+    # Filter all artifacts out of the buffer in one pass
+    indexes_of_artefacts = _get_indexes_above_threshold_LTP(buffer, threshold)
+    if len(indexes_of_artefacts) > 0:
+        mask = np.ones(buffer.shape[0], dtype=bool)
+        mask[indexes_of_artefacts] = False
+        clean_buffer = buffer[mask, :]
+    else:
+        clean_buffer = buffer
+
+    # Check if enough clean samples remain after filtering
+    if samples_to_add > clean_buffer.shape[0]:
+        return np.nan
+
+    # Prepend the last `samples_to_add` clean samples to the sweep
+    return np.vstack([clean_buffer[-samples_to_add:], sweep])
+
+
+
+def clean_artefacts_30s(
+    data: np.ndarray,
+    target_sweeps: np.ndarray,
+    threshold: float,
+    fs: int = 512,
+):
+    """
+    Cleans the data out of artifacts for the 30s paradigm.
+
+    Parameters
+    ----------
+    data : np.ndarray
+        2D array to cut the sweeps from, of shape (N_samples, N_channels).
+    target_sweeps : np.ndarray
+        Array containing indices where targets are located.
+    threshold : float
+        Threshold for artifacts.
+    fs : int
+        Sampling frequency in Hz.
+
+    Returns
+    -------
+    output_dataset : np.ndarray
+        3D array of shape (30 * fs, N_channels, N_sweeps).
+    """
+    # Define time window parameters (in seconds) and convert them to sample counts
+    SWEEP_DURATION = 0.8  # s
+    CHUNK_DURATION = 33.2  # s
+    CHUNK_SAMPLES = int(CHUNK_DURATION * fs)
+    # TIME_TO_LOOK_BACK_ONTO = CHUNK_DURATION - SWEEP_DURATION
+    SAMPLES_TO_LOOK_BACK_ONTO = int(CHUNK_DURATION * fs)
+    SAMPLES_TO_LOOK_FORWARD_TO = int(SWEEP_DURATION * fs)
+
+    # Validate input dimensionality
+    if data.ndim != 2:
+        raise ValueError("Provided data has to be 2 dimensional")
+
+    outputs = []
+
+    for target_index in tqdm.tqdm(target_sweeps, desc="Removal of artefacts from sweeps…"):
+        # Extract the 30s window around the current target index
+        sweep = data[
+            target_index - SAMPLES_TO_LOOK_BACK_ONTO : target_index + SAMPLES_TO_LOOK_FORWARD_TO + 1,
+            :,
+        ]
+
+        # Store preceding samples to backfill any removed artifacts
+        buffer = data[: target_index - SAMPLES_TO_LOOK_BACK_ONTO, :]
+
+        # Detect artifact sample indices exceeding the threshold
+        indexes_of_artefacts = _get_indexes_above_threshold_LTP(sweep, threshold)
+
+        if len(indexes_of_artefacts) == 0:
+            # No artifacts found; keep the sweep as is
+            outputs.append(sweep)
+        else:
+            # Create a boolean mask to drop rows containing artifacts
+            mask = np.ones(sweep.shape[0], dtype=bool)
+            mask[indexes_of_artefacts] = False
+            sweep = sweep[mask, :]
+
+            # Recursively prepend clean samples from the buffer to restore chunk length
+            sweep = _add_samples(sweep, buffer, threshold, CHUNK_SAMPLES)
+            outputs.append(sweep)
+
+    # Stack all cleaned sweeps along the third axis -> (CHUNK_SAMPLES, N_channels, N_sweeps)
+    output_dataset = np.stack(outputs, axis=2)
+
+    return output_dataset
+
+def _smooth_p3_frames(
+    p3_values: np.ndarray,
+    window_size: int = 4,
+    step: int = 2,
+) -> np.ndarray:
+    """Wygładza wektor wartości P3 (np. 40 klatek) przesuwnym oknem.
+
+    Dla domyślnych parametrów (N=40, window_size=4, step=2) zwraca 19 punktów:
+    średnie z przedziałów [0:4], [2:6], ..., [36:40].
+    Ignoruje wartości NaN (klatki z artefaktami).
+    """
+    n_frames = len(p3_values)
+    if n_frames < window_size:
+        raise ValueError(
+            f"Za mało klatek ({n_frames}) dla okna o rozmiarze {window_size}."
+        )
+
+    return np.array([
+        np.nanmean(p3_values[i : i + window_size, :], axis=0)
+        for i in range(0, n_frames - window_size + 1, step)
+    ])
