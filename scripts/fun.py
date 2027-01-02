@@ -187,8 +187,8 @@ def trimData(
 def _cut_window(wind, offset, t0, fs, erp):
     start_probki = int(round((wind[0] + offset - t0) * fs / 1000))
     koniec_probki = int(round((wind[1] + offset - t0) * fs / 1000))
-    if start_probki < 0 or koniec_probki > erp.shape[0] or start_probki >= koniec_probki:
-        raise ValueError(f"okno i offset  wychodza poza dane")
+    # if start_probki < 0 or koniec_probki > erp.shape[0] or start_probki >= koniec_probki:
+        # raise ValueError(f"okno i offset  wychodza poza dane")
 
     return start_probki, erp[start_probki:koniec_probki, :]
 
@@ -441,8 +441,8 @@ def clean_artefacts_30s(
     SWEEP_DURATION = 0.8  # s
     CHUNK_DURATION = 33.2  # s
     CHUNK_SAMPLES = int(CHUNK_DURATION * fs)
-    TIME_TO_LOOK_BACK_ONTO = CHUNK_DURATION - SWEEP_DURATION
-    SAMPLES_TO_LOOK_BACK_ONTO = int(TIME_TO_LOOK_BACK_ONTO * fs)
+    # TIME_TO_LOOK_BACK_ONTO = CHUNK_DURATION - SWEEP_DURATION
+    SAMPLES_TO_LOOK_BACK_ONTO = int(CHUNK_DURATION * fs)
     SAMPLES_TO_LOOK_FORWARD_TO = int(SWEEP_DURATION * fs)
 
     # Validate input dimensionality
@@ -482,3 +482,24 @@ def clean_artefacts_30s(
 
     return output_dataset
 
+def _smooth_p3_frames(
+    p3_values: np.ndarray,
+    window_size: int = 4,
+    step: int = 2,
+) -> np.ndarray:
+    """Wygładza wektor wartości P3 (np. 40 klatek) przesuwnym oknem.
+
+    Dla domyślnych parametrów (N=40, window_size=4, step=2) zwraca 19 punktów:
+    średnie z przedziałów [0:4], [2:6], ..., [36:40].
+    Ignoruje wartości NaN (klatki z artefaktami).
+    """
+    n_frames = len(p3_values)
+    if n_frames < window_size:
+        raise ValueError(
+            f"Za mało klatek ({n_frames}) dla okna o rozmiarze {window_size}."
+        )
+
+    return np.array([
+        np.nanmean(p3_values[i : i + window_size, :], axis=0)
+        for i in range(0, n_frames - window_size + 1, step)
+    ])
