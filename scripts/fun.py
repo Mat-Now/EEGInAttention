@@ -465,7 +465,7 @@ def clean_artefacts_30s(
     for target_index in tqdm.tqdm(target_sweeps, desc="Removal of artefacts from sweeps…"):
         # Extract the 30s window around the current target index
         sweep = data[
-            target_index - SAMPLES_TO_LOOK_BACK_ONTO : target_index + SAMPLES_TO_LOOK_FORWARD_TO + 1,
+            target_index - SAMPLES_TO_LOOK_BACK_ONTO : target_index + SAMPLES_TO_LOOK_FORWARD_TO,
             :,
         ]
 

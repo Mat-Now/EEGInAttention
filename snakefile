@@ -13,10 +13,10 @@ rule all:
 # --- 2. Step 1: Loading & initial preprocessing  ---
 rule load:
     input:
-        raw = "raw_data/{sample}/RAW/{sample}.tif"
+        raw = "raw_data/{sample}/RAW/"
     output:
-        data = "scripts/data/{sample}.tif",
-        tags = "scripts/data/{sample}.csv"
+        data = f"scripts/data/RAW/{{sample}}.tiff",
+        tags = f"scripts/data/TAGS/{{sample}}.csv"
     params:
         montage = "A1 A2"
     shell:
@@ -30,8 +30,8 @@ rule load:
 # --- 3. Step 2: Preprocessing LTP ---
 rule LTP_preprocess:
     input:
-        data = "scripts/data/{sample}.tif",
-        tags = "scripts/data/{sample}.csv"
+        data = "scripts/data/RAW/{sample}.tiff",
+        tags = "scripts/data/TAGS/{sample}.csv"
     output:
         p300  = f"{LTP_TEMP_DIR}/{{sample}}_p300.npy",
         alpha = f"{LTP_TEMP_DIR}/{{sample}}_alpha.npy",

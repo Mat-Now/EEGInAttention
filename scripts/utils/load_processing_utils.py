@@ -1,9 +1,16 @@
+import sys
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+
 import numpy as np
 import pandas as pd
 import scipy.signal as ss
 
 from typing import List
-from pathlib import Path
 from scripts.utils.load_utils import parse_calibration_params
 
 def apply_calibration(data : pd.DataFrame,

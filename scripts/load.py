@@ -13,8 +13,8 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from scripts.utils.load_utils import parse_calibration_params, parse_tag_xml, read_obci_raw, read_psychopy_csv
-from scripts.utils.load_processing_utils import apply_calibration, apply_montage
+from utils.load_utils import parse_calibration_params, parse_tag_xml, read_obci_raw, read_psychopy_csv
+from utils.load_processing_utils import apply_calibration, apply_montage
 
 
 
@@ -32,14 +32,14 @@ def main(argv: List[str] | None = None) -> None:
     os.makedirs(out_data_path, exist_ok=True)
     os.makedirs(out_tags_path, exist_ok=True)
 
-    xml_path = Path(f"{args.path}.obci.xml")
+    xml_path = os.path.join(args.path, args.name+".obci.xml")
 
     # 1. Odczyt surowych danych i metadanych
-    df = read_obci_raw(args.path)
+    df = read_obci_raw(os.path.join(args.path, args.name))
     calib = parse_calibration_params(xml_path)
-    tags_xml = parse_tag_xml(Path(f"{args.path}.obci.tag"))
+    tags_xml = parse_tag_xml(os.path.join(args.path, args.name+".obci.tag"))
 
-    tags_pshychopy = read_psychopy_csv(args.path +".csv")
+    tags_pshychopy = read_psychopy_csv(os.path.join(args.path, args.name+".csv"))
 
     tags = pd.merge(tags_xml, tags_pshychopy, left_index=True, right_index=True)
 

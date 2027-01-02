@@ -10,3 +10,5 @@ pilot_data
 scripts/data/
 raw_data/
 scripts/LTP_tests
+scripts/LTP/temp
+.snakemake
